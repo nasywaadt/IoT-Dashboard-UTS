@@ -6,8 +6,11 @@ import "./SensorDashboard.css";
 export default function SensorDashboard() {
   const [data, setData] = useState(null);
   const [stats, setStats] = useState(null);
+  const [allData, setAllData] = useState([]);
+  const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 0 });
   const [loading, setLoading] = useState(true);
   const [relayLoading, setRelayLoading] = useState(false);
+  const [showTable, setShowTable] = useState(false);
 
   const fetchLatestData = async () => {
     try {
@@ -31,6 +34,17 @@ export default function SensorDashboard() {
     }
   };
 
+    const fetchAllData = async (page = 1) => {
+    try {
+      const res = await fetch(`http://localhost:3000/api/all?page=${page}&limit=${pagination.limit}`);
+      const jsonData = await res.json();
+      setAllData(jsonData.data);
+      setPagination(jsonData.pagination);
+    } catch (error) {
+      console.error("Error fetching all data:", error);
+    }
+  };
+
   const handleRelay = async (status) => {
     try {
       setRelayLoading(true);
@@ -50,12 +64,15 @@ export default function SensorDashboard() {
   useEffect(() => {
     fetchLatestData();
     fetchStats();
+    fetchAllData();
     const interval = setInterval(() => {
       fetchLatestData();
       fetchStats();
+      if (showTable) fetchAllData(pagination.page);
     }, 3000);
     return () => clearInterval(interval);
-  }, []);
+  }, [showTable, pagination.page]);
+
 
   const SensorCard = ({ icon: Icon, title, value, unit, color }) => (
     <div className="sensor-card">
@@ -250,6 +267,90 @@ export default function SensorDashboard() {
               ))}
             </div>
           )}
+
+          {/* Data Table Section */}
+          <div className="table-section">
+            <div className="table-header">
+              <h2 className="table-title">
+                <Table size={24} />
+                All Sensor Data
+              </h2>
+              <button 
+                className="toggle-table-btn"
+                onClick={() => setShowTable(!showTable)}
+              >
+                {showTable ? 'Hide Table' : 'Show Table'}
+              </button>
+            </div>
+
+            {showTable && (
+              <div className="table-container">
+                <div className="table-wrapper">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>ID</th>
+                        <th>Temperature (°C)</th>
+                        <th>Humidity (%)</th>
+                        <th>Light (lx)</th>
+                        <th>Relay</th>
+                        <th>Timestamp</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {allData.map((row) => (
+                        <tr key={row.id}>
+                          <td>{row.id}</td>
+                          <td>
+                            <span className="temp-value">{row.temperature}</span>
+                          </td>
+                          <td>
+                            <span className="humid-value">{row.humidity}</span>
+                          </td>
+                          <td>{row.lux}</td>
+                          <td>
+                            <span className={`relay-badge ${row.relay === 1 ? 'on' : 'off'}`}>
+                              {row.relay === 1 ? 'ON' : 'OFF'}
+                            </span>
+                          </td>
+                          <td>
+                            {new Date(row.created_at).toLocaleString('id-ID')}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Pagination */}
+                <div className="pagination">
+                  <button
+                    className="page-btn"
+                    onClick={() => fetchAllData(pagination.page - 1)}
+                    disabled={pagination.page === 1}
+                  >
+                    <ChevronLeft size={18} />
+                    Previous
+                  </button>
+                  
+                  <span className="page-info">
+                    Page {pagination.page} of {pagination.totalPages} 
+                    <span className="total-records">({pagination.total} records)</span>
+                  </span>
+                  
+                  <button
+                    className="page-btn"
+                    onClick={() => fetchAllData(pagination.page + 1)}
+                    disabled={pagination.page === pagination.totalPages}
+                  >
+                    Next
+                    <ChevronRight size={18} />
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
 
           <div className="status-bar">
             <div className="status-left">
