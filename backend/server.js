@@ -35,6 +35,42 @@ client.on('message', (topic, message) => {
   }
 });
 
+// ✅ API: Get all data with pagination
+app.get('/api/all', (req, res) => {
+  const page = parseInt(req.query.page) || 1;
+  const limit = parseInt(req.query.limit) || 20;
+  const offset = (page - 1) * limit;
+
+  // Get total count
+  const countSql = 'SELECT COUNT(*) as total FROM sensor_data';
+  
+  db.query(countSql, (err, countResult) => {
+    if (err) return res.status(500).json({ error: err });
+    
+    const total = countResult[0].total;
+    
+    // Get paginated data
+    const sql = `
+      SELECT * FROM sensor_data 
+      ORDER BY created_at DESC 
+      LIMIT ? OFFSET ?
+    `;
+    
+    db.query(sql, [limit, offset], (err, result) => {
+      if (err) return res.status(500).json({ error: err });
+      res.json({
+        data: result,
+        pagination: {
+          page,
+          limit,
+          total,
+          totalPages: Math.ceil(total / limit)
+        }
+      });
+    });
+  });
+});
+
 // ✅ API: Get latest data
 app.get('/api/latest', (req, res) => {
   const sql = `SELECT * FROM sensor_data ORDER BY created_at DESC LIMIT 1`;
